@@ -6,6 +6,7 @@ Open `MSIView1.3.ipynb` to use the current version. Earlier versions are kept in
 
 These problems showed up when v1.2 was tested on a real 80 x 80 pixel MALDI imaging file.
 
+- **Images are now the right way up.** The first row (y = 1) is at the top. Earlier versions drew images upside down, so compare with care against images saved from them.
 - Each pixel is drawn at its true size and position. Earlier versions drew markers that covered neighbouring pixels in larger images.
 - Pixels missing from the file are left empty instead of being covered by their neighbours.
 - The m/z range covers every pixel. Earlier versions used only the first pixel, so some m/z values could not be selected.

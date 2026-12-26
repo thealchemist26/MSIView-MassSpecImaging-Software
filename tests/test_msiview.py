@@ -133,8 +133,13 @@ def test_pixels_do_not_overlap_and_missing_pixels_stay_empty(load, tmp_path):
     shown = image(load(str(path)))
     corners = [p.vertices for p in shown.get_paths()]
     centres = {tuple(c[:4].mean(axis=0)) for c in corners}
-    assert centres == {(1, 1), (2, 1), (1, 0)}
+    assert centres == {(1, 1), (2, 1), (1, 2)}
     assert all(np.ptp(c, axis=0) == pytest.approx([1, 1]) for c in corners)
+
+
+def test_first_row_is_at_the_top(app):
+    bottom, top = app.fig_msi.axes[0].get_ylim()
+    assert top < 1 < SIZE < bottom
 
 
 def test_typed_mz_is_not_rounded_to_slider_step(app):

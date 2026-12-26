@@ -1,4 +1,38 @@
-###  MSIView v1.1 (beta)
+###  MSIView v1.2 (beta)
+
+Open `MSIView1.2.ipynb` to use the current version. Earlier versions are kept in [`older_versions`](older_versions).
+
+###  What's new in v1.2
+
+**Fixes that change results**
+
+- Pixels above the maximum intensity stay at the top of the colour scale. In v1.1 they were blanked.
+- The average spectrum now counts every pixel, so peaks present in only some pixels have lower average intensities than in v1.1.
+- When m/z values vary between pixels, the average groups values within 10 ppm.
+- Typed and clicked m/z values are used exactly. In v1.1 they were rounded to the slider step, which could show the wrong image.
+- The intensity range updates when the m/z changes.
+
+**Fixes to controls**
+
+- Peak label controls no longer raise an error.
+- Clicking the spectrum shows the image for that m/z.
+- The `greys` and `electric` colormap errors are fixed. `electric` has been removed.
+- The viewer starts at the middle of the m/z range.
+
+**Speed and testing**
+
+- Rotating or recolouring an image no longer re-reads the file.
+- Tests on a small synthetic imzML file are in `tests`.
+
+###  Version history
+
+| Version | File | Changes |
+| --- | --- | --- |
+| v1.2 (beta) | `MSIView1.2.ipynb` | Fixes listed above |
+| v1.1 (beta) | `older_versions/MSIView1.1.ipynb` | Separate window for the software |
+| v1.0 (beta) | `older_versions/MSIView1.0.ipynb` | First version |
+
+###  About
 
 The MSIView is a Python script (Jupyternotebook-based) that provides an interactive visualization tool for Mass Spectrometry Imaging (MSI) data. It combines GUI controls with real-time visualization capabilities to help researchers analyze MSI data through both spatial and spectral views.
 
@@ -175,7 +209,9 @@ def find_peaks_in_view(self):
 ###  Usage Guide
 
 1. **Initialization**```python
-visualizer = MSIVisualizer()
+visualizer = MSIVisualizerTkinter()
+visualizer.run()
+```
 
 2. **Basic Navigation**  - Use the m/z slider or text input to explore different mass-to-charge ratios
   - Toggle TIC normalization for relative intensity comparison

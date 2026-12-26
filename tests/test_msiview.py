@@ -1,4 +1,4 @@
-"""Tests for MSIView1.1.ipynb, run on a small synthetic imzML file.
+"""Tests for MSIView1.2.ipynb, run on a small synthetic imzML file.
 
 Run with `python -m pytest tests`. Needs pyimzml, numpy, scipy, matplotlib, plotly,
 pandas, pytest and a display (on a headless Linux machine, use `xvfb-run`).
@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from pyimzml.ImzMLWriter import ImzMLWriter
 
-NOTEBOOK = Path(__file__).resolve().parent.parent / "MSIView1.1.ipynb"
+NOTEBOOK = Path(__file__).resolve().parent.parent / "MSIView1.2.ipynb"
 SIZE = 6
 PEAK_MZ = 327.14
 MZ_AXIS = np.append(np.linspace(100, 1000, 200), PEAK_MZ)

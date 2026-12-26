@@ -1,4 +1,4 @@
-"""Tests for MSIView1.3.ipynb, run on a small synthetic imzML file.
+"""Tests for MSIView1.4.ipynb, run on a small synthetic imzML file.
 
 Run with `python -m pytest tests`. Needs pyimzml, numpy, scipy, matplotlib, plotly,
 pandas, pytest and a display (on a headless Linux machine, use `xvfb-run`).
@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from pyimzml.ImzMLWriter import ImzMLWriter
 
-NOTEBOOK = Path(__file__).resolve().parent.parent / "MSIView1.3.ipynb"
+NOTEBOOK = Path(__file__).resolve().parent.parent / "MSIView1.4.ipynb"
 SIZE = 6
 PEAK_MZ = 327.14
 MZ_AXIS = np.append(np.linspace(100, 1000, 200), PEAK_MZ)
@@ -238,3 +238,125 @@ def test_rotation_and_colour_do_not_reread_file(app, monkeypatch):
     app.current_colormap.set("hot")
     app.on_colormap_change()
     assert reads == []
+
+
+GRID = 12
+
+
+def write_patterns(path, mode="processed"):
+    """m/z 200 and 300 share a pattern, 400 is random, 500 is one bright scan line, 600 has one hot pixel."""
+    rng = np.random.default_rng(1)
+    mz = np.array([200.0, 300.0, 300.05, 400.0, 500.0, 600.0])
+    with ImzMLWriter(str(path), mode=mode) as writer:
+        for y in range(1, GRID + 1):
+            for x in range(1, GRID + 1):
+                left = 100.0 if x <= GRID // 2 else 1.0
+                hot = 10000.0 if (x, y) == (3, 3) else 10.0
+                writer.addSpectrum(mz, np.array([left, 2 * left, 50.0, rng.uniform(1, 100),
+                                                 100.0 if y == 5 else 1.0, hot]), (x, y, 1))
+    return str(path)
+
+
+@pytest.fixture(params=["processed", "continuous"])
+def patterns(load, tmp_path, request):
+    app = load(write_patterns(tmp_path / "patterns.imzML", request.param))
+    set_window(app, 0.02)
+    return app
+
+
+def set_window(app, window):
+    app.mz_window_entry.delete(0, tk.END)
+    app.mz_window_entry.insert(0, str(window))
+    app.on_window_change()
+    app.root.update()
+
+
+def peak(app, mz):
+    return app.peak_table[np.isclose(app.peak_table.mz, mz, atol=0.005)].iloc[0]
+
+
+def test_window_width_and_unit(patterns):
+    app = patterns
+    type_mz(app, 300)
+    assert image(app).get_array().max() == pytest.approx(200)
+    set_window(app, 0.1)
+    assert image(app).get_array().max() == pytest.approx(250)
+    app.mz_window_unit.set("ppm")
+    app.on_window_unit_change()
+    assert app.mz_window == pytest.approx(1e6 * 0.1 / 300, rel=1e-3)
+    assert image(app).get_array().max() == pytest.approx(250)
+    set_window(app, 50)
+    assert image(app).get_array().max() == pytest.approx(200)
+    for invalid in ("", "abc", "0", "-1", "nan"):
+        set_window(app, invalid)
+        assert app.mz_window == 50
+
+
+def test_hot_pixel_is_clipped_and_marked(patterns):
+    app = patterns
+    type_mz(app, 600)
+    assert image(app).get_clim()[1] < 1000
+    assert app.fig_msi.axes[0].collections[0].colorbar.extend == "max"
+    app.clip_percent.set("0")
+    app.on_clip_change()
+    assert image(app).get_clim()[1] == pytest.approx(10000)
+    assert app.fig_msi.axes[0].collections[0].colorbar.extend == "neither"
+
+
+def test_peak_table_ranks_patterns_above_noise_and_stripes(patterns):
+    app = patterns
+    app.on_find_peaks()
+    assert sorted(app.peak_table.mz) == pytest.approx([200, 300, 300.05, 400, 500, 600], abs=0.002)
+    assert set(app.peak_table.mz.round()[:2]) == {200, 300}
+    assert peak(app, 200).structure > 0.7
+    assert abs(peak(app, 400).structure) < 0.25
+    assert peak(app, 500).structure < 0.1
+    assert peak(app, 200)["mean"] == pytest.approx(50.5)
+    assert peak(app, 200).pixels == 100
+    assert peak(app, 300).peaks == 1
+    set_window(app, 0.1)
+    assert not app.peak_tree.get_children()
+    app.on_find_peaks()
+    assert peak(app, 300).peaks == 2
+
+
+def test_similar_images(patterns):
+    app = patterns
+    type_mz(app, 200)
+    app.on_find_peaks()
+    app.on_find_similar()
+    assert set(app.peak_table.mz.round()[:2]) == {200, 300}
+    assert peak(app, 300).similarity == pytest.approx(1)
+    assert peak(app, 400).similarity < 0.9
+
+
+def test_peak_table_sorts_opens_images_and_saves(patterns, tmp_path, monkeypatch, app_module):
+    app = patterns
+    app.on_find_peaks()
+    app.on_peak_heading_click("mz")
+    rows = app.peak_tree.get_children()
+    assert app.peak_tree.set(rows[0], "mz") == "200.0000"
+    app.on_peak_heading_click("mz")
+    rows = app.peak_tree.get_children()
+    assert float(app.peak_tree.set(rows[0], "mz")) == pytest.approx(600, abs=0.002)
+    app.peak_tree.selection_set(rows[0])
+    app.on_peak_row_open()
+    app.root.update()
+    assert app.current_mz == pytest.approx(600, abs=0.002)
+    assert image(app).get_array().max() == pytest.approx(10000)
+    saved = tmp_path / "peaks.csv"
+    monkeypatch.setattr(app_module["filedialog"], "asksaveasfilename", lambda **kwargs: str(saved))
+    monkeypatch.setattr(app_module["messagebox"], "showinfo", lambda *args: None)
+    app.save_peak_table()
+    table = app_module["pd"].read_csv(saved)
+    assert len(table) == 6
+    assert table["m/z window"][0] == "±0.02 Da"
+
+
+def test_images_match_a_direct_sum(load, tmp_path):
+    app = load(write_imzml(tmp_path / "sample.imzML", 3.0))
+    targets = [150.0, PEAK_MZ, 900.0]
+    images = app.generate_images(targets)
+    for i in range(SIZE * SIZE):
+        mz, intensity = app.parser.getspectrum(i)
+        assert images[i] == pytest.approx([intensity[np.abs(mz - t) <= 0.1].sum() for t in targets])

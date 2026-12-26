@@ -1,6 +1,18 @@
-###  MSIView v1.2 (beta)
+###  MSIView v1.3 (beta)
 
-Open `MSIView1.2.ipynb` to use the current version. Earlier versions are kept in [`older_versions`](older_versions).
+Open `MSIView1.3.ipynb` to use the current version. Earlier versions are kept in [`older_versions`](older_versions).
+
+###  What's new in v1.3
+
+These problems showed up when v1.2 was tested on a real 80 x 80 pixel MALDI imaging file.
+
+- Each pixel is drawn at its true size and position. Earlier versions drew markers that covered neighbouring pixels in larger images.
+- Pixels missing from the file are left empty instead of being covered by their neighbours.
+- The m/z range covers every pixel. Earlier versions used only the first pixel, so some m/z values could not be selected.
+- The viewer starts on the strongest peak, so the first image is not empty.
+- Clicking the spectrum selects the tallest peak near the click, even when zoomed out.
+- The m/z slider moves in steps of at most 0.1, so narrow peaks are no longer skipped.
+- The peak threshold slider reaches the height of the strongest peak.
 
 ###  What's new in v1.2
 
@@ -28,7 +40,8 @@ Open `MSIView1.2.ipynb` to use the current version. Earlier versions are kept in
 
 | Version | File | Changes |
 | --- | --- | --- |
-| v1.2 (beta) | `MSIView1.2.ipynb` | Fixes listed above |
+| v1.3 (beta) | `MSIView1.3.ipynb` | Fixes listed above |
+| v1.2 (beta) | `older_versions/MSIView1.2.ipynb` | Image scaling, average spectrum and control fixes listed above |
 | v1.1 (beta) | `older_versions/MSIView1.1.ipynb` | Separate window for the software |
 | v1.0 (beta) | `older_versions/MSIView1.0.ipynb` | First version |
 

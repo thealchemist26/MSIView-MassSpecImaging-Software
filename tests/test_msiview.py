@@ -1,4 +1,4 @@
-"""Tests for MSIView1.2.ipynb, run on a small synthetic imzML file.
+"""Tests for MSIView1.3.ipynb, run on a small synthetic imzML file.
 
 Run with `python -m pytest tests`. Needs pyimzml, numpy, scipy, matplotlib, plotly,
 pandas, pytest and a display (on a headless Linux machine, use `xvfb-run`).
@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from pyimzml.ImzMLWriter import ImzMLWriter
 
-NOTEBOOK = Path(__file__).resolve().parent.parent / "MSIView1.2.ipynb"
+NOTEBOOK = Path(__file__).resolve().parent.parent / "MSIView1.3.ipynb"
 SIZE = 6
 PEAK_MZ = 327.14
 MZ_AXIS = np.append(np.linspace(100, 1000, 200), PEAK_MZ)
@@ -109,8 +109,32 @@ def test_average_keeps_a_shared_axis(load, tmp_path):
     assert np.allclose(app.avg_intensity, 2.5)
 
 
-def test_starts_at_middle_of_range(app):
-    assert app.current_mz == pytest.approx((app.mz_min + app.mz_max) / 2)
+def test_starts_on_strongest_peak(app):
+    assert app.current_mz == pytest.approx(PEAK_MZ, abs=1e-3)
+    assert app.intensity_range[1] == pytest.approx(5000, rel=0.01)
+
+
+def test_mz_range_covers_every_pixel(load, tmp_path):
+    path = tmp_path / "ranges.imzML"
+    with ImzMLWriter(str(path), mode="processed") as writer:
+        writer.addSpectrum(np.array([200.0, 300.0]), np.array([5.0, 5.0]), (1, 1, 1))
+        writer.addSpectrum(np.array([150.0, 900.0]), np.array([5.0, 9.0]), (2, 1, 1))
+    app = load(str(path))
+    assert (app.mz_min, app.mz_max) == pytest.approx((150, 900))
+    type_mz(app, 900.0)
+    assert list(image(app).get_array()) == [0, 9]
+
+
+def test_pixels_do_not_overlap_and_missing_pixels_stay_empty(load, tmp_path):
+    path = tmp_path / "gap.imzML"
+    with ImzMLWriter(str(path), mode="processed") as writer:
+        for x, y in [(1, 1), (2, 1), (1, 2)]:
+            writer.addSpectrum(np.array([200.0, 300.0]), np.array([5.0, 9.0]), (x, y, 1))
+    shown = image(load(str(path)))
+    corners = [p.vertices for p in shown.get_paths()]
+    centres = {tuple(c[:4].mean(axis=0)) for c in corners}
+    assert centres == {(1, 1), (2, 1), (1, 0)}
+    assert all(np.ptp(c, axis=0) == pytest.approx([1, 1]) for c in corners)
 
 
 def test_typed_mz_is_not_rounded_to_slider_step(app):
@@ -182,12 +206,22 @@ def test_spectrum_click_selects_peak(app):
         app.canvas_spectrum.callbacks.process("button_press_event", event)
         app.root.update()
 
+    app.set_current_mz(500.0)
     start = app.current_mz
     app.toolbar_spectrum.zoom()
     click()
     assert app.current_mz == start
     app.toolbar_spectrum.zoom()
     click()
+    assert app.current_mz == pytest.approx(PEAK_MZ, abs=1e-3)
+
+
+def test_click_beside_a_peak_selects_the_peak(app):
+    from matplotlib.backend_bases import MouseEvent
+    app.set_current_mz(500.0)
+    x, y = app.fig_spectrum.axes[0].transData.transform((PEAK_MZ, 1000))
+    event = MouseEvent("button_press_event", app.canvas_spectrum, x + 3, y, button=1)
+    app.canvas_spectrum.callbacks.process("button_press_event", event)
     assert app.current_mz == pytest.approx(PEAK_MZ, abs=1e-3)
 
 

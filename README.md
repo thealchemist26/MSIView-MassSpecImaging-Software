@@ -154,112 +154,140 @@ The Processing section feeds into all visualization components, allowing real-ti
 
 ####  Interactive Controls
 
-1. **m/z Controls**  - Slider for selecting specific m/z values
-  - Text input for precise m/z entry
-  - Normalization toggle for TIC (Total Ion Current)
+1. **m/z Controls**
+
+   - Slider for selecting specific m/z values
+   - Text input for precise m/z entry
+   - Normalization toggle for TIC (Total Ion Current)
 
 
-2. **Preprocessing Options**  - Baseline correction (detrend)
-  - Noise reduction (Savitzky-Golay filter)
-  - Intensity range adjustment
+2. **Preprocessing Options**
+
+   - Baseline correction (detrend)
+   - Noise reduction (Savitzky-Golay filter)
+   - Intensity range adjustment
 
 
-3. **Visualization Settings**  - Colormap selection
-  - Image rotation control
-  - Peak labeling customization
+3. **Visualization Settings**
+
+   - Colormap selection
+   - Image rotation control
+   - Peak labeling customization
 
 
 
 ####  Visualization Components
 
-1. **MSI Image View**  - Interactive heatmap showing spatial distribution
-  - Real-time updates based on m/z selection
-  - Supports rotation and intensity scaling
+1. **MSI Image View**
+
+   - Interactive heatmap showing spatial distribution
+   - Real-time updates based on m/z selection
+   - Supports rotation and intensity scaling
 
 
-2. **Mass Spectrum View**  - Displays average mass spectrum
-  - Multiple plot types (line, area, centroid)
-  - Interactive peak detection and labeling
+2. **Mass Spectrum View**
+
+   - Displays average mass spectrum
+   - Multiple plot types (line, area, centroid)
+   - Interactive peak detection and labeling
 
 
-3. **Peak Table**  - Lists the strongest peaks in the file
-  - Scores the spatial structure of each image and its similarity to the current one
-  - Supports sorting and CSV export
+3. **Peak Table**
+
+   - Lists the strongest peaks in the file
+   - Scores the spatial structure of each image and its similarity to the current one
+   - Supports sorting and CSV export
 
 
 
 ###  Key Features
 
-1. **Data Processing** ``` python
-def window_half_width(self, mz_value):
-    """Return the half-width of the m/z window in Da at this m/z."""
-    if self.mz_window_unit.get() == 'ppm':
-        return mz_value * self.mz_window * 1e-6
-    return self.mz_window
-```
+1. **Data Processing**
+
+   ```python
+   def window_half_width(self, mz_value):
+       """Return the half-width of the m/z window in Da at this m/z."""
+       if self.mz_window_unit.get() == 'ppm':
+           return mz_value * self.mz_window * 1e-6
+       return self.mz_window
+   ```
 
    `generate_images` adds up the intensities inside this window for every pixel, for one or many m/z values in a single pass over the file.
 
 
-2. **Peak Detection**```python
-def find_peaks_in_view(self):
-    """Finds peaks in the average spectrum that are within the current x-axis range."""
-    current_xaxis_range = self.spectrum_fig.layout.xaxis.range
-    mask = (self.full_mz >= current_xaxis_range[0]) & (self.full_mz <= current_xaxis_range[1])
-    mz_in_view = self.full_mz[mask]
-    intensity_in_view = self.avg_intensity[mask]
+2. **Peak Detection**
 
-    if not mz_in_view.size:
-        return []
+   ```python
+   def find_peaks_in_view(self):
+       """Finds peaks in the average spectrum that are within the current x-axis range."""
+       current_xaxis_range = self.spectrum_fig.layout.xaxis.range
+       mask = (self.full_mz >= current_xaxis_range[0]) & (self.full_mz <= current_xaxis_range[1])
+       mz_in_view = self.full_mz[mask]
+       intensity_in_view = self.avg_intensity[mask]
 
-    peak_indices = find_peaks(intensity_in_view, height=self.peak_threshold_value)[0]
-    peaks = []
-    for index in peak_indices:
-        peak_mz = mz_in_view[index]
-        peak_intensity = intensity_in_view[index]
-        peaks.append((peak_mz, peak_intensity))
+       if not mz_in_view.size:
+           return []
 
-    return peaks
-```
+       peak_indices = find_peaks(intensity_in_view, height=self.peak_threshold_value)[0]
+       peaks = []
+       for index in peak_indices:
+           peak_mz = mz_in_view[index]
+           peak_intensity = intensity_in_view[index]
+           peaks.append((peak_mz, peak_intensity))
+
+       return peaks
+   ```
 
 
 
 ###  Usage Guide
 
-1. **Initialization**```python
-visualizer = MSIVisualizerTkinter()
-visualizer.run()
-```
+1. **Initialization**
 
-2. **Basic Navigation**  - Use the m/z slider or text input to explore different mass-to-charge ratios
-  - Toggle TIC normalization for relative intensity comparison
-  - Adjust colormap and rotation for optimal visualization
+   ```python
+   visualizer = MSIVisualizerTkinter()
+   visualizer.run()
+   ```
+
+2. **Basic Navigation**
+
+   - Use the m/z slider or text input to explore different mass-to-charge ratios
+   - Toggle TIC normalization for relative intensity comparison
+   - Adjust colormap and rotation for optimal visualization
 
 
-3. **Spectrum Analysis**  - Click on peaks in the spectrum view to jump to specific m/z values
-  - Use the peak threshold slider to adjust peak detection sensitivity
-  - Customize peak labels through the dropdown menus
+3. **Spectrum Analysis**
+
+   - Click on peaks in the spectrum view to jump to specific m/z values
+   - Use the peak threshold slider to adjust peak detection sensitivity
+   - Customize peak labels through the dropdown menus
 
 
-4. **Data Processing**  - Apply baseline correction for drift removal
-  - Use noise reduction for signal smoothing
-  - Adjust intensity ranges for better visualization
+4. **Data Processing**
+
+   - Apply baseline correction for drift removal
+   - Use noise reduction for signal smoothing
+   - Adjust intensity ranges for better visualization
 
 
 ###  Customization Options
 
-1. **Peak Labeling**  - Color selection (black, red, blue, green)
-  - Font size adjustment (8-20 points)
-  - Label content options (m/z, m/z + intensity)
+1. **Peak Labeling**
 
-![image](https://github.com/user-attachments/assets/8e3c1a1f-39dc-4450-b038-a63c883dcaea)
+   - Color selection (black, red, blue, green)
+   - Font size adjustment (8-20 points)
+   - Label content options (m/z, m/z + intensity)
+
+   ![image](https://github.com/user-attachments/assets/8e3c1a1f-39dc-4450-b038-a63c883dcaea)
 
 
-2. **Visualization Settings**  - Colormap selection (Viridis, Plasma, Rainbow, etc.)
-  - Image rotation (0-360 degrees)
-  - Plot type selection (line, area, centroid)
+2. **Visualization Settings**
 
-![image](https://github.com/user-attachments/assets/06eefd2a-5271-48cc-ba1e-0e0ecf3aeb0f)
+   - Colormap selection (Viridis, Plasma, Rainbow, etc.)
+   - Image rotation (0-360 degrees)
+   - Plot type selection (line, area, centroid)
+
+   ![image](https://github.com/user-attachments/assets/06eefd2a-5271-48cc-ba1e-0e0ecf3aeb0f)
 
 
 ###  Error Handling
@@ -300,15 +328,15 @@ This documentation provides a comprehensive guide to using the MSIVisualizer for
 ###  Troubleshooting
 
 1. If file loading fails:
-  - Verify imzML file format
-  - Check file permissions
-  - Ensure sufficient memory
+   - Verify imzML file format
+   - Check file permissions
+   - Ensure sufficient memory
 
 
 2. If visualization is slow:
-  - Try reducing the intensity range
-  - Consider using a smaller dataset
-  - Check system resources
+   - Try reducing the intensity range
+   - Consider using a smaller dataset
+   - Check system resources
 
 ###  Examples of MSIview Visualisation 
 

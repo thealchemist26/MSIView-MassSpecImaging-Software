@@ -1,4 +1,70 @@
-###  MSIView v1.1 (beta)
+###  MSIView v1.4 (beta)
+
+Open `MSIView1.4.ipynb` to use the current version. Earlier versions are kept in [`older_versions`](older_versions).
+
+###  What's new in v1.4
+
+**Find the peaks that matter**
+
+- **The Peak Table works.** Click `Find peaks` to list the strongest peaks in the whole file. Click a heading to sort, double-click a peak to see its image, and save the table as a CSV file.
+- **Spatial structure score.** Every peak is scored by how much of a pattern its image has: about 0 for random noise, up to 1. Stripes from single scan lines score low, because rows and columns are scored separately and the lower value is kept (Moran's I).
+- **Find similar images.** Pick an ion, then click `Find similar to current image` to rank all listed peaks by how closely their images match it. This uses cosine similarity after median thresholding, which agreed well with expert rankings in [Ovchinnikova et al. 2020](https://doi.org/10.1093/bioinformatics/btaa085).
+- **Peaks in window.** This column shows when an ion image mixes more than one peak, so you know to narrow the m/z window.
+
+**Better images**
+
+- **Adjustable m/z window**, in Da or ppm. It was fixed at ±0.1 Da, which is still the starting value. For high-resolution data, try ±15 ppm. Press Enter after typing a value.
+- **Bright pixels no longer hide the rest of the image.** The colour scale leaves out the brightest 1% of pixels that have a signal. Those pixels are drawn in the top colour, and the colour bar ends in a point when this happens. Set `Clip brightest (%)` to 0 for the v1.3 behaviour.
+- The image title shows the exact m/z and window.
+
+The table lists 500 peaks at first. In very large files, fewer may be listed, to keep memory use near 500 MB. Similarity compares patterns only, so it does not identify a compound.
+
+###  What's new in v1.3
+
+These problems showed up when v1.2 was tested on a real 80 x 80 pixel MALDI imaging file.
+
+- **Images are now the right way up.** The first row (y = 1) is at the top. Earlier versions drew images upside down, so compare with care against images saved from them.
+- Each pixel is drawn at its true size and position. Earlier versions drew markers that covered neighbouring pixels in larger images.
+- Pixels missing from the file are left empty instead of being covered by their neighbours.
+- The m/z range covers every pixel. Earlier versions used only the first pixel, so some m/z values could not be selected.
+- The viewer starts on the strongest peak, so the first image is not empty.
+- Clicking the spectrum selects the tallest peak near the click, even when zoomed out.
+- The m/z slider moves in steps of at most 0.1, so narrow peaks are no longer skipped.
+- The peak threshold slider reaches the height of the strongest peak.
+
+###  What's new in v1.2
+
+**Fixes that change results**
+
+- Pixels above the maximum intensity stay at the top of the colour scale. In v1.1 they were blanked.
+- The average spectrum now counts every pixel, so peaks present in only some pixels have lower average intensities than in v1.1.
+- When m/z values vary between pixels, the average groups values within 10 ppm.
+- Typed and clicked m/z values are used exactly. In v1.1 they were rounded to the slider step, which could show the wrong image.
+- The intensity range updates when the m/z changes.
+
+**Fixes to controls**
+
+- Peak label controls no longer raise an error.
+- Clicking the spectrum shows the image for that m/z.
+- The `greys` and `electric` colormap errors are fixed. `electric` has been removed.
+- The viewer starts at the middle of the m/z range.
+
+**Speed and testing**
+
+- Rotating or recolouring an image no longer re-reads the file.
+- Tests on a small synthetic imzML file are in `tests`.
+
+###  Version history
+
+| Version | File | Changes |
+| --- | --- | --- |
+| v1.4 (beta) | `MSIView1.4.ipynb` | Peak table, spatial structure score, similar images, adjustable m/z window and contrast |
+| v1.3 (beta) | `older_versions/MSIView1.3.ipynb` | Fixes listed above |
+| v1.2 (beta) | `older_versions/MSIView1.2.ipynb` | Image scaling, average spectrum and control fixes listed above |
+| v1.1 (beta) | `older_versions/MSIView1.1.ipynb` | Separate window for the software |
+| v1.0 (beta) | `older_versions/MSIView1.0.ipynb` | First version |
+
+###  About
 
 The MSIView is a Python script (Jupyternotebook-based) that provides an interactive visualization tool for Mass Spectrometry Imaging (MSI) data. It combines GUI controls with real-time visualization capabilities to help researchers analyze MSI data through both spatial and spectral views.
 
@@ -116,37 +182,23 @@ The Processing section feeds into all visualization components, allowing real-ti
   - Interactive peak detection and labeling
 
 
-3. **Peak Table**  - Organizes detected peaks
-  - Provides detailed peak information
-  - Supports filtering and sorting
+3. **Peak Table**  - Lists the strongest peaks in the file
+  - Scores the spatial structure of each image and its similarity to the current one
+  - Supports sorting and CSV export
 
 
 
 ###  Key Features
 
 1. **Data Processing** ``` python
-def generate_image_data(self, mz_value, normalize=False):
-    """Generate image data efficiently."""
-    # Precompute the m/z range mask
-    mz_mask = (mz_value - 0.1, mz_value + 0.1)
-    intensity_map = []
-    for i, _ in enumerate(self.parser.coordinates):
-        try:
-            mz_values, intensities = self.parser.getspectrum(i)
-            mask = (mz_values >= mz_mask[0]) & (mz_values <= mz_mask[1])
-            if np.any(mask):
-                intensity = np.sum(intensities[mask])
-                if normalize:
-                    tic = np.sum(intensities)
-                    intensity = intensity / tic if tic > 0 else 0
-            else:
-                intensity = 0
-            intensity_map.append(intensity)
-        except Exception as e:
-            print(f"Warning: Skipping spectrum {i} due to error: {str(e)}")
-            intensity_map.append(0)
-    return np.array(x_coords), np.array(y_coords), np.array(intensity_map)
+def window_half_width(self, mz_value):
+    """Return the half-width of the m/z window in Da at this m/z."""
+    if self.mz_window_unit.get() == 'ppm':
+        return mz_value * self.mz_window * 1e-6
+    return self.mz_window
 ```
+
+   `generate_images` adds up the intensities inside this window for every pixel, for one or many m/z values in a single pass over the file.
 
 
 2. **Peak Detection**```python
@@ -175,7 +227,9 @@ def find_peaks_in_view(self):
 ###  Usage Guide
 
 1. **Initialization**```python
-visualizer = MSIVisualizer()
+visualizer = MSIVisualizerTkinter()
+visualizer.run()
+```
 
 2. **Basic Navigation**  - Use the m/z slider or text input to explore different mass-to-charge ratios
   - Toggle TIC normalization for relative intensity comparison

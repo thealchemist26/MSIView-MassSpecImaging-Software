@@ -23,7 +23,7 @@ The table lists 500 peaks at first. In very large files, fewer may be listed, to
 
 These problems showed up when v1.2 was tested on a real 80 x 80 pixel MALDI imaging file.
 
-- **Images are now the right way up.** The first row (y = 1) is at the top. Earlier versions drew images upside down, so compare with care against images saved from them.
+- **Images are now the right way up.** The first row (y = 1) is at the top. v1.1 and v1.2 drew images upside down, so compare with care against images saved from them. v1.0 drew them the right way up.
 - Each pixel is drawn at its true size and position. Earlier versions drew markers that covered neighbouring pixels in larger images.
 - Pixels missing from the file are left empty instead of being covered by their neighbours.
 - The m/z range covers every pixel. Earlier versions used only the first pixel, so some m/z values could not be selected.

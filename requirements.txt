@@ -1,0 +1,7 @@
+jupyterlab
+matplotlib
+numpy
+pandas
+plotly
+pyimzml
+scipy

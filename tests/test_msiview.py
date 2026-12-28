@@ -360,3 +360,14 @@ def test_images_match_a_direct_sum(load, tmp_path):
     for i in range(SIZE * SIZE):
         mz, intensity = app.parser.getspectrum(i)
         assert images[i] == pytest.approx([intensity[np.abs(mz - t) <= 0.1].sum() for t in targets])
+
+
+def test_sample_data_shows_ridges_and_contaminant(load, tmp_path):
+    import zipfile
+    zipfile.ZipFile(NOTEBOOK.parent / "examples" / "sample_fingermark.zip").extractall(tmp_path)
+    app = load(str(tmp_path / "sample_fingermark.imzml"))
+    type_mz(app, 283.264)
+    app.on_find_peaks()
+    app.on_find_similar()
+    assert sorted(app.peak_table.mz[:4]) == pytest.approx([255.233, 281.249, 283.264, 311.296], abs=0.002)
+    assert peak(app, 205.123).structure > 0.7

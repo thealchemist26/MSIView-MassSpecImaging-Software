@@ -19,3 +19,9 @@ def test_images_are_outside_code_blocks():
             shown += 1
     assert not in_code
     assert shown >= 8
+
+
+def test_local_links_exist():
+    links = re.findall(r"\]\((?!http|#)([^)\s]+)\)", README.read_text(encoding="utf-8"))
+    assert "docs/msiview-demo.gif" in links
+    assert [link for link in links if not (README.parent / link).exists()] == []

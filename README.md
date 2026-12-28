@@ -1,6 +1,37 @@
 ###  MSIView v1.4 (beta)
 
-Open `MSIView1.4.ipynb` to use the current version. Earlier versions are kept in [`older_versions`](older_versions).
+**A free, open-source viewer for mass spectrometry imaging.** Open an imzML file, see where each ion is, and find other ions with the same pattern. It is made for MALDI and DESI images.
+
+![MSIView in use: opening a fingermark image, listing its peaks and finding ions with the same ridge pattern](docs/msiview-demo.gif)
+
+*MSIView v1.4 showing part of a real fingermark, measured by MALDI at 25 µm per pixel.*
+
+###  What it does
+
+- **Ion images** for any m/z, with an adjustable window in Da or ppm
+- **Peak table** that ranks peaks by how clear a pattern their images have, and saves to CSV
+- **Similar ions**: pick an image and find the other peaks that match it
+- **Average spectrum** with peak labels; click a peak to see its image
+- **Image controls**: colour maps, contrast, rotation and TIC normalization
+
+###  Get started
+
+You need [Python 3](https://www.python.org/downloads/) with Tk, which the Windows and Mac installers from python.org include. On Ubuntu or Debian, install it with `sudo apt install python3-tk`.
+
+1. [Download MSIView](https://github.com/thealchemist26/MSIView-MassSpecImaging-Software/archive/refs/heads/main.zip) and unzip it.
+2. Open a terminal in the unzipped folder and run:
+
+   ```
+   pip install -r requirements.txt
+   jupyter lab MSIView1.4.ipynb
+   ```
+
+3. Run the notebook cell. MSIView opens in its own window.
+4. Choose **File > Open** and pick an `.imzml` file. Its `.ibd` file must be in the same folder and have the same name.
+
+**No data yet?** Unzip [`examples/sample_fingermark.zip`](examples/sample_fingermark.zip) and open the `.imzml` file inside. It is a simulated fingermark, not a measurement. Try m/z 283.264 for the ridges and m/z 205.123 for a contaminant on one part of the print.
+
+Earlier versions are kept in [`older_versions`](older_versions).
 
 ###  What's new in v1.4
 
@@ -307,16 +338,8 @@ This documentation provides a comprehensive guide to using the MSIVisualizer for
 
 ###  Requirements
 
-- Python 3.x
-- Required libraries:
-  - `pyimzml` for imzML parsing
-  - `numpy` for numerical operations
-  - `plotly` for visualization
-  - `ipywidgets` for interactive controls
-  - `scipy` for signal processing
-  - `pandas` for data handling
-  - `tkinter` for file selection
-
+- Python 3 with Tk
+- The packages in [`requirements.txt`](requirements.txt)
 
 
 ###  Known Limitations

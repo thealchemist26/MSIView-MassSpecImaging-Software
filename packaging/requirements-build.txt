@@ -1,0 +1,9 @@
+# Exact versions for the download, so that every build is the same until these are changed on purpose
+matplotlib==3.11.2
+numpy==2.6.0
+pillow==13.0.0
+pandas==3.1.2
+pyimzml==1.5.5
+scipy==1.18.1
+pyinstaller==6.22.3
+pytest==9.2.0

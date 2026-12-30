@@ -1,4 +1,4 @@
-###  MSIView v1.4 (beta)
+###  MSIView v1.5 (beta)
 
 **A free, open-source viewer for mass spectrometry imaging.** Open an imzML file, see where each ion is, and find other ions with the same pattern. It is made for MALDI and DESI images.
 
@@ -14,24 +14,56 @@
 - **Average spectrum** with peak labels; click a peak to see its image
 - **Image controls**: colour maps, contrast, rotation and TIC normalization
 
-###  Get started
+###  Download for Windows
 
-You need [Python 3](https://www.python.org/downloads/) with Tk, which the Windows and Mac installers from python.org include. On Ubuntu or Debian, install it with `sudo apt install python3-tk`.
+**[Download MSIView (beta)](https://github.com/thealchemist26/MSIView-MassSpecImaging-Software/releases/latest/download/MSIView-Setup.exe)**
 
-1. [Download MSIView](https://github.com/thealchemist26/MSIView-MassSpecImaging-Software/archive/refs/heads/main.zip) and unzip it.
+1. Open the downloaded file and follow the steps. You don't need Python or an administrator password.
+2. Open **MSIView** from the Start menu.
+3. Choose **File > Open** and pick an `.imzml` file. Its `.ibd` file must be in the same folder and have the same name.
+
+It needs 64-bit Windows 10 or 11. If you can't install software on your computer, download the [portable version](https://github.com/thealchemist26/MSIView-MassSpecImaging-Software/releases/latest/download/MSIView-portable.zip), unzip it and open `MSIView.exe`.
+
+####  Windows warning
+
+Windows may say **"Windows protected your PC"**, because this app is new and is not signed yet. Click **More info**, then **Run anyway**. If there is no **Run anyway** button, your organisation or the Smart App Control setting in Windows 11 blocks unsigned apps. Ask your IT team, or [run it with Python](#run-with-python). Download MSIView only from this page.
+
+####  Good to know
+
+- **This is a beta.** Check important results, and please [report problems](https://github.com/thealchemist26/MSIView-MassSpecImaging-Software/issues).
+- **Internet use:** when it opens, MSIView asks GitHub whether there is a newer version. Your imaging data stay on your computer.
+
+**No data yet?** Choose **File > Open Sample Data**. It is a simulated fingermark, not a measurement. Try m/z 283.264 for the ridges and m/z 205.123 for a contaminant on one part of the print.
+
+###  Run with Python
+
+On Mac or Linux, or if you prefer Python on Windows, you need [Python 3](https://www.python.org/downloads/) with Tk. The Windows and Mac installers from python.org include it. On Ubuntu or Debian, install it with `sudo apt install python3-tk`.
+
+1. [Download the code](https://github.com/thealchemist26/MSIView-MassSpecImaging-Software/archive/refs/heads/main.zip) and unzip it.
 2. Open a terminal in the unzipped folder and run:
 
    ```
    pip install -r requirements.txt
-   jupyter lab MSIView1.4.ipynb
+   python msiview.py
    ```
 
-3. Run the notebook cell. MSIView opens in its own window.
-4. Choose **File > Open** and pick an `.imzml` file. Its `.ibd` file must be in the same folder and have the same name.
+Jupyter is no longer needed. Earlier versions are kept in [`older_versions`](older_versions).
 
-**No data yet?** Unzip [`examples/sample_fingermark.zip`](examples/sample_fingermark.zip) and open the `.imzml` file inside. It is a simulated fingermark, not a measurement. Try m/z 283.264 for the ridges and m/z 205.123 for a contaminant on one part of the print.
+###  What's new in v1.5
 
-Earlier versions are kept in [`older_versions`](older_versions).
+**New**
+
+- **MSIView is now a normal program.** On Windows, install it and open it from the Start menu, without Python or Jupyter. Elsewhere, start it with `python msiview.py`.
+- **Open Sample Data**, in the **File** menu, opens a simulated fingermark.
+- **Update message.** When a newer version is out, a bar at the top of the window links to it.
+
+**Fixed**
+
+- If the `.ibd` file is missing, MSIView now says so. v1.4 said "list index out of range".
+- On Linux, the file window also shows files ending in `.imzML`.
+- The spectrum controls stay visible in a small window.
+
+Images, spectra and peak tables are calculated as in v1.4.
 
 ###  What's new in v1.4
 
@@ -89,7 +121,8 @@ These problems showed up when v1.2 was tested on a real 80 x 80 pixel MALDI imag
 
 | Version | File | Changes |
 | --- | --- | --- |
-| v1.4 (beta) | `MSIView1.4.ipynb` | Peak table, spatial structure score, similar images, adjustable m/z window and contrast |
+| v1.5 (beta) | `msiview.py` | Normal program with a Windows download, sample data in the File menu, and an update message |
+| v1.4 (beta) | `older_versions/MSIView1.4.ipynb` | Peak table, spatial structure score, similar images, adjustable m/z window and contrast |
 | v1.3 (beta) | `older_versions/MSIView1.3.ipynb` | Fixes listed above |
 | v1.2 (beta) | `older_versions/MSIView1.2.ipynb` | Image scaling, average spectrum and control fixes listed above |
 | v1.1 (beta) | `older_versions/MSIView1.1.ipynb` | Separate window for the software |
@@ -97,7 +130,7 @@ These problems showed up when v1.2 was tested on a real 80 x 80 pixel MALDI imag
 
 ###  About
 
-The MSIView is a Python script (Jupyternotebook-based) that provides an interactive visualization tool for Mass Spectrometry Imaging (MSI) data. It combines GUI controls with real-time visualization capabilities to help researchers analyze MSI data through both spatial and spectral views.
+MSIView is a Python program that provides an interactive visualization tool for Mass Spectrometry Imaging (MSI) data. It combines GUI controls with real-time visualization capabilities to help researchers analyze MSI data through both spatial and spectral views.
 
 ###  System Architecture
 
@@ -385,3 +418,12 @@ Example of MSI visualisation of fingermark showing the ridge details using m/z 2
 
 ![newplot (7)](https://github.com/user-attachments/assets/257d74b9-d0de-4c04-a68b-7a3e4530ed4b)
 
+###  Making a new download
+
+GitHub builds the Windows download, so there is nothing to do by hand:
+
+1. Change `__version__` in `msiview.py`, the title of this README, and add a "What's new" section for that version.
+2. Merge into `main`. GitHub runs the tests, packs the app, installs it and opens the sample data in the real window.
+3. If all of that passes, the new version appears under [Releases](https://github.com/thealchemist26/MSIView-MassSpecImaging-Software/releases), and the download link above gives the new one.
+
+The files are in [`packaging`](packaging) and [`.github/workflows`](.github/workflows).

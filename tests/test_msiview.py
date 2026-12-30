@@ -1,9 +1,10 @@
-"""Tests for MSIView1.4.ipynb, run on a small synthetic imzML file.
+"""Tests for msiview.py, run on a small synthetic imzML file.
 
-Run with `python -m pytest tests`. Needs pyimzml, numpy, scipy, matplotlib, plotly,
+Run with `python -m pytest tests`. Needs pyimzml, numpy, scipy, matplotlib,
 pandas, pytest and a display (on a headless Linux machine, use `xvfb-run`).
 """
-import json
+import sys
+import tempfile
 import tkinter as tk
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,7 +13,8 @@ import numpy as np
 import pytest
 from pyimzml.ImzMLWriter import ImzMLWriter
 
-NOTEBOOK = Path(__file__).resolve().parent.parent / "MSIView1.4.ipynb"
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 SIZE = 6
 PEAK_MZ = 327.14
 MZ_AXIS = np.append(np.linspace(100, 1000, 200), PEAK_MZ)
@@ -38,10 +40,8 @@ def write_imzml(path, shift_ppm=0.0):
 
 @pytest.fixture(scope="session")
 def app_module():
-    source = "".join(json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"][0]["source"])
-    namespace = {"__name__": "msiview"}
-    exec(compile(source, str(NOTEBOOK), "exec"), namespace)
-    return namespace
+    import msiview
+    return vars(msiview)
 
 
 @pytest.fixture
@@ -362,10 +362,10 @@ def test_images_match_a_direct_sum(load, tmp_path):
         assert images[i] == pytest.approx([intensity[np.abs(mz - t) <= 0.1].sum() for t in targets])
 
 
-def test_sample_data_shows_ridges_and_contaminant(load, tmp_path):
-    import zipfile
-    zipfile.ZipFile(NOTEBOOK.parent / "examples" / "sample_fingermark.zip").extractall(tmp_path)
-    app = load(str(tmp_path / "sample_fingermark.imzml"))
+def test_sample_data_shows_ridges_and_contaminant(load, tmp_path, monkeypatch):
+    from msiview_desktop import sample_file
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    app = load(sample_file())
     type_mz(app, 283.264)
     app.on_find_peaks()
     app.on_find_similar()

@@ -1,4 +1,4 @@
-###  MSIView v1.5 (beta)
+###  MSIView v1.6 (beta)
 
 **A free, open-source viewer for mass spectrometry imaging.** Open an imzML file, see where each ion is, and find other ions with the same pattern. It is made for MALDI and DESI images.
 
@@ -11,6 +11,7 @@
 - **Ion images** for any m/z, with an adjustable window in Da or ppm
 - **Peak table** that ranks peaks by how clear a pattern their images have, and saves to CSV
 - **Similar ions**: pick an image and find the other peaks that match it
+- **Regions**: draw areas on the image, compare their spectra and list the ions that differ
 - **Average spectrum** with peak labels; click a peak to see its image
 - **Image controls**: colour maps, contrast, rotation and TIC normalization
 
@@ -33,7 +34,7 @@ Windows may say **"Windows protected your PC"**, because this app is new and is 
 - **This is a beta.** Check important results, and please [report problems](https://github.com/thealchemist26/MSIView-MassSpecImaging-Software/issues).
 - **Internet use:** when it opens, MSIView asks GitHub whether there is a newer version. Your imaging data stay on your computer.
 
-**No data yet?** Choose **File > Open Sample Data**. It is a simulated fingermark, not a measurement. Try m/z 283.264 for the ridges and m/z 205.123 for a contaminant on one part of the print.
+**No data yet?** Choose **File > Open Sample Data**. It is a simulated fingermark, not a measurement. Try m/z 283.264 for the ridges and m/z 205.123 for a contaminant on one part of the print. Draw a region around the contaminant and compare it with everything else to see how that ion stands out.
 
 ###  Run with Python
 
@@ -48,6 +49,21 @@ On Mac or Linux, or if you prefer Python on Windows, you need [Python 3](https:/
    ```
 
 Jupyter is no longer needed. Earlier versions are kept in [`older_versions`](older_versions).
+
+###  What's new in v1.6
+
+**Compare regions of an image**
+
+- **Draw regions** on the ion image, freehand or as rectangles. The list beside the image shows each region's size and the mean intensity of the current ion. You can rename regions, and save them to use again.
+- **Compare two regions**, or one region with everything else, on the new `Compare Regions` tab. It shows both average spectra, one up and one down, and lists the ions that differ most. You can sort the list, double-click an ion to see its image, and save the list as a CSV file.
+- **A brighter than B (%)** is the chance that a random pixel in A is brighter than a random pixel in B. 50% means no difference, and values near 100% or 0% mean the ion separates the regions well.
+- **Why there is no p-value:** neighbouring pixels are not independent samples, so testing pixels against each other [finds too many differences](https://pubmed.ncbi.nlm.nih.gov/27180608/). To test a real difference, compare several separate samples.
+
+**Better for small screens**
+
+- The image controls are now beside the image, so the image is larger on a laptop.
+
+Images, average spectra and the peak table are calculated as in v1.5.
 
 ###  What's new in v1.5
 
@@ -121,7 +137,8 @@ These problems showed up when v1.2 was tested on a real 80 x 80 pixel MALDI imag
 
 | Version | File | Changes |
 | --- | --- | --- |
-| v1.5 (beta) | `msiview.py` | Normal program with a Windows download, sample data in the File menu, and an update message |
+| v1.6 (beta) | `msiview.py` | Regions of interest, comparison of two regions, and controls beside the image |
+| v1.5 (beta) | `older_versions/MSIView1.5` | Normal program with a Windows download, sample data in the File menu, and an update message |
 | v1.4 (beta) | `older_versions/MSIView1.4.ipynb` | Peak table, spatial structure score, similar images, adjustable m/z window and contrast |
 | v1.3 (beta) | `older_versions/MSIView1.3.ipynb` | Fixes listed above |
 | v1.2 (beta) | `older_versions/MSIView1.2.ipynb` | Image scaling, average spectrum and control fixes listed above |

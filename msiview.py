@@ -1,4 +1,4 @@
-"""MSIView v1.5: a viewer for mass spectrometry imaging files (imzML)."""
+"""MSIView v1.6: a viewer for mass spectrometry imaging files (imzML)."""
 import sys
 import webbrowser
 from pathlib import Path
@@ -21,8 +21,9 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolb
 
 from msiview_desktop import (DOWNLOAD_PAGE, FOLDER, HELP_PAGE, PACKAGED, check_for_update, sample_file, self_test,
                              show_errors)
+from msiview_regions import RegionTools, rotate_points
 
-__version__ = "1.5"
+__version__ = "1.6"
 
 
 def find_common_peaks(spectra, profile, max_peaks):
@@ -119,7 +120,7 @@ def image_similarity(images, reference):
     return scores
 
 
-class MSIVisualizerTkinter:
+class MSIVisualizerTkinter(RegionTools):
     PEAK_COLUMNS = (('mz', 'm/z'), ('mean', 'Mean intensity'), ('pixels', 'Pixels with signal (%)'),
                     ('structure', 'Spatial structure'), ('peaks', 'Peaks in window'),
                     ('similarity', 'Similarity'))
@@ -192,8 +193,8 @@ class MSIVisualizerTkinter:
             self.progress_label_var.set(description)
         self.root.update_idletasks()
 
-    def calculate_average_spectrum_with_progress(self, tolerance_ppm=10.0):
-        """Calculate the mean spectrum over all pixels, with progress tracking.
+    def calculate_average_spectrum_with_progress(self, tolerance_ppm=10.0, pixels=None, normalize=False):
+        """Calculate the mean spectrum over all pixels, or the given ones, with progress tracking.
 
         If every spectrum shares one m/z axis, that axis is kept. Otherwise, m/z
         values within tolerance_ppm of each other are grouped, so that small
@@ -210,7 +211,9 @@ class MSIVisualizerTkinter:
         same_axis = True
         spectra_read = 0
 
-        total_spectra = len(self.parser.coordinates)
+        if pixels is None:
+            pixels = range(len(self.parser.coordinates))
+        total_spectra = len(pixels)
         update_interval = max(1, total_spectra // 20)
 
         def add_to_bins(mz_values, intensities):
@@ -227,10 +230,10 @@ class MSIVisualizerTkinter:
             np.add.at(bin_intensity, bins, intensities)
             np.add.at(bin_mz_offset, bins, intensities * (mz_values - np.exp(bins * fine_step)))
 
-        for i in range(total_spectra):
-            if i % update_interval == 0:
-                self.update_progress(value=(i + 1) / total_spectra,
-                                     description=f"Processing spectrum {i + 1}/{total_spectra}")
+        for done, i in enumerate(pixels):
+            if done % update_interval == 0:
+                self.update_progress(value=(done + 1) / total_spectra,
+                                     description=f"Processing spectrum {done + 1}/{total_spectra}")
             try:
                 mz_values, intensities = self.parser.getspectrum(i)
             except Exception as e:
@@ -239,6 +242,8 @@ class MSIVisualizerTkinter:
 
             mz_values = np.asarray(mz_values, dtype=float)
             intensities = np.asarray(intensities, dtype=float)
+            if normalize and intensities.sum() > 0:
+                intensities = intensities / intensities.sum()
             spectra_read += 1
 
             if shared_mz is None:
@@ -278,9 +283,9 @@ class MSIVisualizerTkinter:
             return mz_value * self.mz_window * 1e-6
         return self.mz_window
 
-    def read_spectra(self):
-        """Yield the m/z and intensity arrays of every pixel. An unreadable pixel is empty."""
-        for i in range(len(self.parser.coordinates)):
+    def read_spectra(self, pixels=None):
+        """Yield the m/z and intensity arrays of every pixel, or the given ones. An unreadable pixel is empty."""
+        for i in range(len(self.parser.coordinates)) if pixels is None else pixels:
             try:
                 mz_values, intensities = self.parser.getspectrum(i)
                 yield np.asarray(mz_values, dtype=float), np.asarray(intensities, dtype=float)
@@ -288,12 +293,12 @@ class MSIVisualizerTkinter:
                 print(f"Warning: Skipping spectrum {i} due to error: {str(e)}")
                 yield np.zeros(0), np.zeros(0)
 
-    def generate_images(self, mz_values, normalize=False):
+    def generate_images(self, mz_values, normalize=False, pixels=None):
         """Return one ion image per m/z value, as an array of pixels x m/z values, in one pass over the file."""
         mz_values = np.asarray(mz_values, dtype=float)
         half_width = self.window_half_width(mz_values)
-        images = np.zeros((len(self.parser.coordinates), mz_values.size), dtype=np.float32)
-        for i, (mz, intensity) in enumerate(self.read_spectra()):
+        images = np.zeros((len(self.parser.coordinates) if pixels is None else len(pixels), mz_values.size), dtype=np.float32)
+        for i, (mz, intensity) in enumerate(self.read_spectra(pixels)):
             if not mz.size:
                 continue
             if np.any(mz[1:] < mz[:-1]):
@@ -336,15 +341,11 @@ class MSIVisualizerTkinter:
         ax = self.fig_msi.add_subplot(111)
         x, y, intensity = self.get_image_data()
 
-        center_x = (np.max(x) + np.min(x)) / 2
-        center_y = (np.max(y) + np.min(y)) / 2
-        angle_rad = np.radians(self.current_rotation_angle.get())
         # One square per measured pixel, so pixels do not cover each other and
         # positions missing from the file stay empty.
-        corner_x = x[:, None] + np.array([-0.5, 0.5, 0.5, -0.5]) - center_x
-        corner_y = y[:, None] + np.array([-0.5, -0.5, 0.5, 0.5]) - center_y
-        rotated_x = corner_x * np.cos(angle_rad) - corner_y * np.sin(angle_rad) + center_x
-        rotated_y = corner_x * np.sin(angle_rad) + corner_y * np.cos(angle_rad) + center_y
+        corner_x = x[:, None] + np.array([-0.5, 0.5, 0.5, -0.5])
+        corner_y = y[:, None] + np.array([-0.5, -0.5, 0.5, 0.5])
+        rotated_x, rotated_y = rotate_points(corner_x, corner_y, self.current_rotation_angle.get(), self.image_centre())
 
         min_intensity, max_intensity = self.intensity_range
         pixels = PolyCollection(np.stack([rotated_x, rotated_y], axis=-1), array=intensity,
@@ -360,6 +361,8 @@ class MSIVisualizerTkinter:
         # A pointed end on the colour bar shows that brighter pixels are clipped.
         clipped = intensity.size > 0 and np.max(intensity) > max_intensity * (1 + 1e-6)
         self.fig_msi.colorbar(pixels, ax=ax, label='Intensity', extend='max' if clipped else 'neither')
+        self.draw_regions(ax, intensity)
+        self.start_selector()
         self.canvas_msi.draw()
 
     def update_spectrum_plot(self):
@@ -475,6 +478,7 @@ class MSIVisualizerTkinter:
             return
         self.mz_window = window
         self.clear_peak_table("The m/z window changed. Click Find peaks to update the table.")
+        self.clear_comparison("The m/z window changed. Click Compare to update the comparison.")
         if self.parser is not None:
             self.update_intensity_range_slider()
             self.update_plot()
@@ -498,6 +502,7 @@ class MSIVisualizerTkinter:
     def on_norm_change(self):
         """Handles TIC normalization toggle."""
         self.clear_peak_table("Normalization changed. Click Find peaks to update the table.")
+        self.clear_comparison("Normalization changed. Click Compare to update the comparison.")
         self.update_intensity_range_slider()
         self.update_plot()
 
@@ -639,6 +644,17 @@ class MSIVisualizerTkinter:
         self.peak_table = self.peak_images = None
         self.peak_tree.delete(*self.peak_tree.get_children())
         self.peak_status_var.set(message)
+
+    def find_peaks_in_pixels(self, pixels, weights, max_peaks=500):
+        """Return the m/z of the strongest peaks in some pixels, which can count more or less than others."""
+        def spectra():
+            for (mz, intensity), weight in zip(self.read_spectra(pixels), weights):
+                total = intensity.sum() if self.normalize.get() else 1.0
+                yield mz, intensity * weight / (total if total > 0 else 1.0)
+
+        profile = getattr(self.parser, 'spectrum_mode', None) == 'profile'
+        # Keep the images of all peaks within about 500 MB.
+        return find_common_peaks(spectra, profile, max(1, min(max_peaks, int(500e6 / (4 * len(pixels))))))[0]
 
     def on_find_peaks(self):
         """Find peaks in the whole file and measure the image of each one."""
@@ -789,8 +805,11 @@ class MSIVisualizerTkinter:
                 f"The .ibd file is missing. An imaging file has two parts, and {Path(path).name} is only the first. "
                 f"Put {Path(path).stem}.ibd in the same folder, then open the .imzML file again."))
             return
-        self.file_path = path
-        if self.file_path:
+        if path and not self.regions_saved and not messagebox.askyesno(
+                "Unsaved regions", "The regions you drew have not been saved. Open the other file anyway?"):
+            return
+        self.file_path = path or self.file_path
+        if path:
             try:
                 self.progress_bar.pack(pady=10)
                 self.progress_label.pack()
@@ -804,6 +823,7 @@ class MSIVisualizerTkinter:
                 self.parser = ImzMLParser(self.file_path)
                 self._image_cache = None
                 self.clear_peak_table("Click Find peaks to list the peaks in this file.")
+                self.clear_regions()
                 coord_count = len(self.parser.coordinates)
                 print(f"Number of spectra: {coord_count}")
 
@@ -852,6 +872,9 @@ class MSIVisualizerTkinter:
         filemenu.add_command(label="Save MSI Image As...", command=self.save_msi_image)
         filemenu.add_command(label="Save Spectrum As...", command=self.save_spectrum)
         filemenu.add_command(label="Save Peak Table As...", command=self.save_peak_table)
+        filemenu.add_command(label="Save Regions As...", command=self.save_regions)
+        filemenu.add_command(label="Load Regions...", command=self.load_regions)
+        filemenu.add_command(label="Save Comparison As...", command=self.save_comparison)
         filemenu.add_separator()
         filemenu.add_command(label="Exit", command=self.root.quit)
         menubar.add_cascade(label="File", menu=filemenu)
@@ -874,55 +897,61 @@ class MSIVisualizerTkinter:
         self.msi_frame = ttk.Frame(self.msi_tab)
         self.msi_frame.grid(row=0, column=0, sticky="nsew")
 
-        # MSI Image Controls
-        controls_frame_msi = ttk.LabelFrame(self.msi_tab, text='MSI Image Controls')
-        controls_frame_msi.grid(row=1, column=0, padx=10, pady=10, sticky="ew")
+        # The controls are beside the image, so that the image stays large on a small screen
+        side_msi = ttk.Frame(self.msi_tab)
+        side_msi.grid(row=0, column=1, padx=8, pady=4, sticky="ns")
+        controls_frame_msi = ttk.LabelFrame(side_msi, text='MSI Image Controls')
+        controls_frame_msi.pack(fill=tk.X)
+        controls_frame_msi.grid_columnconfigure((1, 2), weight=1)
 
-        ttk.Label(controls_frame_msi, text="m/z:").grid(row=0, column=0, padx=5, pady=5)
+        def label(row, text):
+            ttk.Label(controls_frame_msi, text=text).grid(row=row, column=0, padx=5, pady=2, sticky='w')
+
+        def slider(parent, command, **options):
+            return tk.Scale(parent, orient=tk.HORIZONTAL, command=command, width=11, sliderlength=22, **options)
+
+        label(0, "m/z:")
         self.mz_entry = ttk.Entry(controls_frame_msi, width=10)
-        self.mz_entry.grid(row=0, column=1, padx=5, pady=5)
+        self.mz_entry.grid(row=0, column=1, padx=5, pady=2, sticky='ew')
         self.mz_entry.bind('<Return>', self.on_mz_change)
-
-        self.mz_slider = tk.Scale(controls_frame_msi, from_=self.mz_min, to=self.mz_max, orient=tk.HORIZONTAL,
-                                  label="m/z Slider", command=self.on_mz_slider_change)
-        self.mz_slider.grid(row=1, column=0, columnspan=2, padx=5, pady=5, sticky='ew')
-
         self.norm_checkbox_widget = ttk.Checkbutton(controls_frame_msi, text="TIC Normalization", variable=self.normalize, command=self.on_norm_change)
-        self.norm_checkbox_widget.grid(row=0, column=2, padx=5, pady=5)
+        self.norm_checkbox_widget.grid(row=0, column=2, padx=5, pady=2)
+        self.mz_slider = slider(controls_frame_msi, self.on_mz_slider_change, from_=self.mz_min, to=self.mz_max)
+        self.mz_slider.grid(row=1, column=0, columnspan=3, padx=5, sticky='ew')
 
-        ttk.Label(controls_frame_msi, text="m/z window ±").grid(row=1, column=2, padx=5, pady=5)
+        label(2, "m/z window ±")
         self.mz_window_entry = ttk.Entry(controls_frame_msi, width=8)
         self.mz_window_entry.insert(0, f"{self.mz_window:g}")
-        self.mz_window_entry.grid(row=1, column=3, padx=5, pady=5)
+        self.mz_window_entry.grid(row=2, column=1, padx=5, pady=2, sticky='ew')
         self.mz_window_entry.bind('<Return>', self.on_window_change)
         self.mz_window_unit_combo = ttk.Combobox(controls_frame_msi, textvariable=self.mz_window_unit,
                                                  values=['Da', 'ppm'], width=5, state='readonly')
-        self.mz_window_unit_combo.grid(row=1, column=4, padx=5, pady=5)
+        self.mz_window_unit_combo.grid(row=2, column=2, padx=5, pady=2, sticky='ew')
         self.mz_window_unit_combo.bind("<<ComboboxSelected>>", self.on_window_unit_change)
 
-        ttk.Label(controls_frame_msi, text="Clip brightest (%):").grid(row=2, column=2, padx=5, pady=5)
-        self.clip_combo = ttk.Combobox(controls_frame_msi, textvariable=self.clip_percent,
-                                       values=['0', '0.5', '1', '2', '5'], width=5, state='readonly')
-        self.clip_combo.grid(row=2, column=3, padx=5, pady=5)
-        self.clip_combo.bind("<<ComboboxSelected>>", self.on_clip_change)
-
-        ttk.Label(controls_frame_msi, text="Colormap:").grid(row=2, column=0, padx=5, pady=5)
-        self.colormap_combo = ttk.Combobox(controls_frame_msi, textvariable=self.current_colormap,
+        label(3, "Colormap:")
+        self.colormap_combo = ttk.Combobox(controls_frame_msi, textvariable=self.current_colormap, width=10,
                                             values=['viridis', 'plasma', 'rainbow', 'magma', 'Greys', 'hot', 'cividis', 'jet'])
-        self.colormap_combo.grid(row=2, column=1, padx=5, pady=5)
+        self.colormap_combo.grid(row=3, column=1, columnspan=2, padx=5, pady=2, sticky='ew')
         self.colormap_combo.bind("<<ComboboxSelected>>", self.on_colormap_change)
 
-        ttk.Label(controls_frame_msi, text="Rotation (°):").grid(row=3, column=0, padx=5, pady=5)
-        self.rotation_slider = tk.Scale(controls_frame_msi, from_=0, to=360, orient=tk.HORIZONTAL,
-                                        label="Rotation", command=self.on_rotation_change)
-        self.rotation_slider.grid(row=3, column=1, columnspan=2, padx=5, pady=5, sticky='ew')
+        label(4, "Clip brightest (%):")
+        self.clip_combo = ttk.Combobox(controls_frame_msi, textvariable=self.clip_percent,
+                                       values=['0', '0.5', '1', '2', '5'], width=5, state='readonly')
+        self.clip_combo.grid(row=4, column=1, columnspan=2, padx=5, pady=2, sticky='ew')
+        self.clip_combo.bind("<<ComboboxSelected>>", self.on_clip_change)
 
-        intensity_frame = ttk.LabelFrame(controls_frame_msi, text='Intensity Range')
-        intensity_frame.grid(row=4, column=0, columnspan=3, padx=5, pady=5, sticky='ew')
-        self.intensity_lower_scale = tk.Scale(intensity_frame, from_=0, to=1000, orient=tk.HORIZONTAL, label="Min", command=self.on_intensity_range_change)
-        self.intensity_lower_scale.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        self.intensity_upper_scale = tk.Scale(intensity_frame, from_=0, to=1000, orient=tk.HORIZONTAL, label="Max", command=self.on_intensity_range_change)
-        self.intensity_upper_scale.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        label(5, "Minimum:")
+        self.intensity_lower_scale = slider(controls_frame_msi, self.on_intensity_range_change, from_=0, to=1000)
+        self.intensity_lower_scale.grid(row=5, column=1, columnspan=2, padx=5, sticky='ew')
+        label(6, "Maximum:")
+        self.intensity_upper_scale = slider(controls_frame_msi, self.on_intensity_range_change, from_=0, to=1000)
+        self.intensity_upper_scale.grid(row=6, column=1, columnspan=2, padx=5, sticky='ew')
+        label(7, "Rotation (°):")
+        self.rotation_slider = slider(controls_frame_msi, self.on_rotation_change, from_=0, to=360)
+        self.rotation_slider.grid(row=7, column=1, columnspan=2, padx=5, sticky='ew')
+
+        self.create_region_widgets(side_msi).pack(fill=tk.BOTH, expand=True, pady=(4, 0))
 
         # Spectrum Tab
         self.spectrum_tab = ttk.Frame(self.tab_control)
@@ -1007,6 +1036,8 @@ class MSIVisualizerTkinter:
         tree_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         self.peak_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.peak_tree.bind('<Double-1>', self.on_peak_row_open)
+
+        self.create_compare_tab()
 
         self.tab_control.pack(expand=1, fill="both")
 

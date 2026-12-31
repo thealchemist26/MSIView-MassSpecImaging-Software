@@ -87,7 +87,7 @@ def show_errors(root):
 
 
 def self_test(start, folder):
-    """Open the sample data and find its matching ions in the real window. Used to check each download.
+    """Open the sample data, find its matching ions and compare a region in the real window. Used to check each download.
 
     Writes result.txt, and a picture of each tab if the screen can be read. Returns 0 if all went well.
     """
@@ -112,7 +112,11 @@ def self_test(start, folder):
         app.on_find_similar()
         best = sorted(round(float(mz), 2) for mz in app.peak_table.mz[:4])
         log.append(f"{len(app.parser.coordinates)} pixels, ions with the same ridges: {best}")
-        failed[0] = best != [255.23, 281.25, 283.26, 311.3] or any(line.startswith("error window") for line in log)
+        app.add_region("Contaminant", [(40, 15), (56, 15), (56, 30), (40, 30)])
+        app.on_compare()
+        differs = round(float(app.comparison["table"].mz.iloc[0]), 2)
+        log.append(f"ion that differs most in the contaminated region: {differs}")
+        failed[0] = best != [255.23, 281.25, 283.26, 311.3] or differs != 205.12 or any(line.startswith("error window") for line in log)
         app.root.after(300, picture, 0)
 
     def picture(tab):
